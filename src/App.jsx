@@ -11,6 +11,7 @@ import AdminElectionList from './Components/AdminElectionList'
 import ElectionDashboard from './Components/ElectionDashboard'
 import ElectionResults from './Components/ElectionResults'
 import RequireAuth from './Components/RequireAuth'
+import VoterBallot from './Components/VoterBallot'
 
 function App() {
   return (
@@ -40,11 +41,9 @@ function App() {
             <ElectionResults />
           </RequireAuth>
         } />
-        <Route path='/join-election' element={
-          <RequireAuth>
-            <JoinElection />
-          </RequireAuth>
-        } />
+        <Route path='/join-election' element={<JoinElection />} />
+        <Route path='/elections/:code' element={<VoterBallot />} />
+        <Route path='/vote/:code' element={<VoterBallot />} />
       </Routes>
       <Footer/ >
     </div>

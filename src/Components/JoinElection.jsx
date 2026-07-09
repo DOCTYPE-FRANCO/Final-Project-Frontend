@@ -1,27 +1,64 @@
 import { useState } from "react";
-
-const navLinks = [
-  { label: "Home", href: "/" },
-  { label: "Election", href: "/election" },
-  { label: "Contact Developer", href: "/contact-developer" },
-];
+import { useNavigate } from "react-router-dom";
+import api from "../utils/api";
 
 export default function JoinElection() {
   const [electionCode, setElectionCode] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
 
-  const handleJoinElection = (e) => {
+  const handleJoinElection = async (e) => {
     e.preventDefault();
+    const submittedCode = electionCode.trim();
 
-    if (!electionCode.trim()) {
+    console.log("Join election attempt started", { submittedCode });
+
+    if (!submittedCode) {
+      console.warn("Join election blocked: empty code");
       setError("Please enter an election code.");
       return;
     }
 
     setError("");
+    setLoading(true);
 
-    // TODO: Replace this with your API call or navigation logic
-    console.log("Joining election with code:", electionCode);
+    try {
+      console.log("Requesting election by code", { submittedCode });
+      const response = await api.get(`/api/elections/${encodeURIComponent(submittedCode)}`);
+      const data = response.data?.data ?? response.data;
+      console.log("Election lookup response", { submittedCode, response: data });
+
+      if (data && (data.title || data.electionCode || data.positions)) {
+        console.log("Election found, navigating to ballot", { submittedCode, election: data });
+        navigate(`/elections/${encodeURIComponent(data.electionCode || submittedCode)}`, { state: { election: data } });
+        return;
+      }
+
+      console.warn("Election lookup returned no usable data", { submittedCode, data });
+      throw new Error("Election not found.");
+    } catch (err) {
+      console.error("Election lookup failed", { submittedCode, error: err });
+
+      try {
+        const saved = window.localStorage.getItem("demo_elections");
+        const list = saved ? JSON.parse(saved) : [];
+        const fallback = list.find((item) => String(item.electionCode || item.code).toUpperCase() === String(submittedCode).toUpperCase());
+
+        if (fallback) {
+          console.log("Using fallback election from local storage", { submittedCode, election: fallback });
+          navigate(`/elections/${encodeURIComponent(fallback.electionCode || submittedCode)}`, { state: { election: fallback } });
+          return;
+        }
+      } catch (storageErr) {
+        console.error("Unable to read fallback election data", { submittedCode, error: storageErr });
+      }
+
+      setError("We could not find an election with that code.");
+    } finally {
+      console.log("Join election attempt finished", { submittedCode, loading: false });
+      setLoading(false);
+    }
   };
 
   return (
@@ -98,9 +135,10 @@ export default function JoinElection() {
 
           <button
             type="submit"
-            className="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-100"
+            disabled={loading}
+            className="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-100 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Join Election
+            {loading ? "Searching..." : "Join Election"}
             <svg
               viewBox="0 0 24 24"
               className="h-4 w-4"
